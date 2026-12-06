@@ -1,6 +1,6 @@
 import { SUPABASE_URL } from './config.js';
 
-marked.setOptions({ breaks: false, gfm: true });
+globalThis.marked?.setOptions({ breaks: false, gfm: true });
 
 // Project-wide time convention: user-facing dates and date-time inputs are
 // always interpreted and displayed in Beijing time, regardless of device TZ.
@@ -110,6 +110,7 @@ export function toBeijingISOString(value) {
 }
 
 export function safeMarked(text) {
+  if (!globalThis.marked || !globalThis.DOMPurify) return h(text).replace(/\n/g, '<br>');
   return DOMPurify.sanitize(marked.parse(text || ''));
 }
 

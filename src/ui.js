@@ -18,7 +18,7 @@ export function showModal(title, contentHtml, onClose) {
     <div class="modal-body">${contentHtml}</div>
   </div>`;
   document.getElementById('modal-container').appendChild(overlay);
-  lucide.createIcons();
+  globalThis.lucide?.createIcons();
   overlay.querySelector('#modal-close-btn').onclick = () => {
     overlay.remove();
     if (onClose) onClose();

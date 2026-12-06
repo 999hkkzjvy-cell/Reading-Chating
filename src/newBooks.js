@@ -238,7 +238,7 @@ document.addEventListener('click', async (e) => {
     }
     refreshBtn.disabled = true;
     refreshBtn.innerHTML = '<i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> 同步中...';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
     try {
       const resp = await fetch(`${SUPABASE_URL}/functions/v1/scrape-douban`, {
         method: 'POST',

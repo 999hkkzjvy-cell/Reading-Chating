@@ -226,3 +226,26 @@ test('home queries propagate failures, preserve config, and only fall back for e
   responses = [{ data: [] }, { data: [{ id: 1 }] }];
   assert.equal((await h.run('loadHomeBooks()'))[0].id, 1);
 });
+
+test('public events can render while auth restoration is pending', async () => {
+  const h = harness('/events');
+  const pending = deferred();
+  loadApp(h, { initAuth: () => pending.promise, importModule: async () => {
+    h.run("route('/events', () => '<h1>活动</h1>')");
+  } });
+  const startup = h.events.DOMContentLoaded();
+  await flush();
+  assert.match(h.view.innerHTML, /<h1>活动/);
+  pending.resolve();
+  await startup;
+});
+
+test('login initializes the puzzle when the icon library is missing', async () => {
+  const h = harness('/login');
+  loadApp(h);
+  delete h.context.lucide;
+  let puzzles = 0;
+  h.context.initPuzzleCaptcha = () => { puzzles++; };
+  await h.events.DOMContentLoaded();
+  assert.equal(puzzles, 1);
+});

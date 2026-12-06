@@ -859,7 +859,7 @@ async function submitBadgeRiddleAnswer(form) {
       if (el.dataset.badgeKey === badgeKey) el.dataset.badgeRiddleSolved = 'true';
     });
     form.outerHTML = '<div class="badge-riddle-solved"><i data-lucide="check-circle-2"></i><span>已答对，贡献值奖励已领取</span></div>';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
     const user = store.get('user');
     if (user) await loadMemberSummary(user.id);
     toast(result?.message || '答对了，已增加 10 贡献值');
@@ -910,7 +910,7 @@ export function openBadgePreview(button) {
     </div>
   `;
   document.body.appendChild(overlay);
-  lucide.createIcons();
+  globalThis.lucide?.createIcons();
 }
 
 export function bindMemberCenterEvents() {

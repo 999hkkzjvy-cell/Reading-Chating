@@ -82,7 +82,7 @@ document.addEventListener('click', (e) => {
       const gridClass = isPwaMobile() ? 'grid-6 pwa-book-grid' : 'grid-6';
       grid.innerHTML = `<div class="${gridClass}">${filtered.map(b => renderBookCard(b)).join('')}</div>`;
     }
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
   }
 });
 
@@ -311,7 +311,7 @@ async function loadBookLazyTab(target) {
 
   const tabName = target.dataset.lazyBookTab;
   target.innerHTML = '<div class="empty-state compact"><i data-lucide="loader"></i><p>正在加载...</p></div>';
-  lucide.createIcons();
+  globalThis.lucide?.createIcons();
 
   try {
     if (tabName === 'edition') {
@@ -330,7 +330,7 @@ async function loadBookLazyTab(target) {
     console.warn('Book lazy tab load failed:', err);
     target.innerHTML = '<div class="empty-state"><i data-lucide="alert-triangle"></i><p>加载失败，请稍后重试。</p></div>';
   }
-  lucide.createIcons();
+  globalThis.lucide?.createIcons();
 }
 
 // ===========================================
@@ -386,10 +386,7 @@ route('/books/:id', async (params) => {
   const hostNotesKey = resourceKey(book.id, 'host_notes', 'all', 'content');
   const hostNotesUnlocked = canViewResource(accessSummary, hostNotesKey);
   const hostNotesRaw = book.host_notes || '';
-  const hostNotesPreview = hostNotesUnlocked
-    ? hostNotesRaw
-    : hostNotesRaw.slice(0, Math.ceil(hostNotesRaw.length * 0.1));
-  const hostNotesBodyHtml = hostNotesRaw ? safeMarked(hostNotesPreview) : '';
+  const hostNotesBodyHtml = hostNotesRaw ? safeMarked(hostNotesRaw) : '';
   const hostNotesTitle = book.host_notes_title || '';
   const hostNotesSubtitle = book.host_notes_subtitle || '';
   const hostNotesAuthor = book.host_notes_author || '';
@@ -665,7 +662,7 @@ document.addEventListener('click', async (e) => {
           } catch (err) {
             console.warn('Protected chat content unavailable:', err);
             body.innerHTML = '<p class="resource-lock-note" role="status">内容暂时无法加载，请收起后重试。</p>';
-            lucide.createIcons();
+            globalThis.lucide?.createIcons();
             delete body.dataset.loading;
             chatToggleBtn.setAttribute('aria-expanded', 'true');
             chatToggleBtn.textContent = '收起';
@@ -684,7 +681,7 @@ document.addEventListener('click', async (e) => {
           scroll.append(table);
         });
         body.dataset.loaded = 'true';
-        lucide.createIcons();
+        globalThis.lucide?.createIcons();
       }
       delete body.dataset.loading;
     }

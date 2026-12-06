@@ -120,8 +120,8 @@ registerPwaServiceWorker();
     }
 
     setAfterRouteRender((path) => {
-      lucide.createIcons();
       initPuzzleCaptcha();
+      globalThis.lucide?.createIcons();
       if (document.getElementById('latam-leaflet-map')) {
         setTimeout(() => {
           loadRouteModule('latin-america', () => import('./latam.js'))
@@ -150,7 +150,7 @@ registerPwaServiceWorker();
       const pendingAuthRedirect = getAuthRedirectRoute();
       const initialPath = router.currentPath().replace(/\?.*$/, '');
       let load = beginPageLoad(router.currentPath());
-      const renderWithoutWaitingForAuth = ['/', '/login', '/register'].includes(initialPath) && !pendingAuthRedirect;
+      const renderWithoutWaitingForAuth = (['/', '/login', '/register', '/new-books'].includes(initialPath) || /^\/events(?:\/|$)/.test(initialPath)) && !pendingAuthRedirect;
       const authPromise = init();
       if (!renderWithoutWaitingForAuth) await authPromise;
       if (!load.isCurrent()) return;
@@ -159,10 +159,16 @@ registerPwaServiceWorker();
         replaceAuthRedirectRoute(authRedirect);
         load = beginPageLoad(router.currentPath());
       }
+      const initialUser = store.get('user');
+      const initialAdmin = store.get('isAdmin');
       await renderCurrentRoute(load);
       if (renderWithoutWaitingForAuth) {
         authPromise.then(() => {
           router.updateNav(router.currentPath());
+          if (initialPath === '/new-books' && router.currentPath() === initialPath &&
+              (initialUser !== store.get('user') || initialAdmin !== store.get('isAdmin'))) {
+            renderCurrentRoute();
+          }
           if (router.currentPath().replace(/\?.*$/, '') === initialPath && store.get('user')) {
             document.getElementById('home-register-cta')?.remove();
           }

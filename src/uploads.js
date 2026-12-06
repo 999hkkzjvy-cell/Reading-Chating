@@ -15,7 +15,7 @@ function updateCoverPreview(url) {
     preview.appendChild(img);
   } else {
     preview.innerHTML = '<i data-lucide="image" style="width:28px;height:28px;color:var(--color-text-3);"></i>';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
   }
 }
 
@@ -33,7 +33,7 @@ function updatePosterPreview(url) {
     preview.appendChild(img);
   } else {
     preview.innerHTML = '<i data-lucide="image" style="width:28px;height:28px;color:var(--color-text-3);"></i>';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
   }
 }
 
@@ -51,7 +51,7 @@ function updateJoinQrPreview(url) {
     preview.appendChild(img);
   } else {
     preview.innerHTML = '<i data-lucide="qr-code" style="width:28px;height:28px;color:var(--color-text-3);"></i>';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
   }
 }
 

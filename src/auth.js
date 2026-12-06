@@ -6,14 +6,26 @@ import { esc, formatDateTime, h, safeUrl } from './utils.js';
 import { authStep } from './authDiagnostics.js';
 
 const PASSWORD_RECOVERY_PENDING_KEY = 'password_recovery_pending';
+let recoveryUser = null;
+function getRecoveryUser() {
+  try { return sessionStorage.getItem(PASSWORD_RECOVERY_PENDING_KEY); }
+  catch { return recoveryUser; }
+}
+function setRecoveryUser(id) {
+  recoveryUser = id;
+  try {
+    if (id) sessionStorage.setItem(PASSWORD_RECOVERY_PENDING_KEY, id);
+    else sessionStorage.removeItem(PASSWORD_RECOVERY_PENDING_KEY);
+  } catch { /* Use the in-memory value for this tab. */ }
+}
 let authRevision = 0;
 let restorePromise = null;
 
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY' && session?.user?.id) {
-    sessionStorage.setItem(PASSWORD_RECOVERY_PENDING_KEY, session.user.id);
+    setRecoveryUser(session.user.id);
     setTimeout(() => {
-      if (sessionStorage.getItem(PASSWORD_RECOVERY_PENDING_KEY) === session.user.id) {
+      if (getRecoveryUser() === session.user.id) {
         window.dispatchEvent(new CustomEvent('password-recovery-started'));
       }
     }, 0);
@@ -211,7 +223,7 @@ export function getAuthRedirectRoute() {
       url.searchParams.get('type') === 'recovery' || hashHasRecoveryMarker(url.hash)
       ? '/reset-password' : null;
   }
-  if (sessionStorage.getItem(PASSWORD_RECOVERY_PENDING_KEY)) return '/reset-password';
+  if (getRecoveryUser()) return '/reset-password';
   if (url.searchParams.get('auth_action') === 'reset-password') return '/reset-password';
   if (url.searchParams.get('type') === 'recovery') return '/reset-password';
   if (hashHasRecoveryMarker(url.hash)) return '/reset-password';
@@ -231,11 +243,11 @@ export function replaceAuthRedirectRoute(routePath) {
 }
 
 export function clearPasswordRecoveryPending() {
-  sessionStorage.removeItem(PASSWORD_RECOVERY_PENDING_KEY);
+  setRecoveryUser(null);
 }
 
 export async function hasPasswordRecoverySession() {
-  const recoveryUserId = sessionStorage.getItem(PASSWORD_RECOVERY_PENDING_KEY);
+  const recoveryUserId = getRecoveryUser();
   if (!recoveryUserId) return false;
   const { data: { session }, error } = await sb.auth.getSession();
   return !error && session?.user?.id === recoveryUserId;
@@ -256,7 +268,7 @@ export async function completePasswordReset(newPassword) {
   const { error } = await sb.auth.updateUser({ password: newPassword });
   if (error) throw error;
 
-  sessionStorage.removeItem(PASSWORD_RECOVERY_PENDING_KEY);
+  setRecoveryUser(null);
   await sb.auth.signOut();
   clearAuthStore();
   toast('密码已重置，请重新登录。');

@@ -451,7 +451,7 @@ async function fetchDoubanBookMeta(form) {
 
   if (preview) {
     preview.innerHTML = '<i data-lucide="loader"></i><p>正在抓取豆瓣图书信息...</p>';
-    lucide.createIcons();
+    globalThis.lucide?.createIcons();
   }
 
   try {
@@ -468,13 +468,13 @@ async function fetchDoubanBookMeta(form) {
           ${book.author ? `<span>${h(book.author)}</span>` : '<span>作者信息未抓取到</span>'}
         </div>
       `;
-      lucide.createIcons();
+      globalThis.lucide?.createIcons();
     }
     return true;
   } catch (err) {
     if (preview) {
       preview.innerHTML = '<i data-lucide="alert-triangle"></i><p>抓取失败，请检查 Edge Function 或豆瓣链接。</p>';
-      lucide.createIcons();
+      globalThis.lucide?.createIcons();
     }
     toast('豆瓣信息抓取失败：' + (err.message || err), 'error');
     return false;
