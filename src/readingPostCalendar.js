@@ -1,36 +1,19 @@
-import { getBeijingCalendarContext, getBeijingDateKey, getTimestamp, h, safeColor } from './utils.js';
+import { getBeijingCalendarContext, h, safeColor } from './utils.js';
 import { CALENDAR_DAY_NAMES } from './readingPostUtils.js';
 
-function buildDailyActivity(posts) {
-  const map = new Map();
-  posts.forEach(post => {
-    const dateKey = getBeijingDateKey(post.created_at);
-    if (!dateKey) return;
-    const current = map.get(dateKey) || { count: 0, latestAt: 0, moodColor: '' };
-    const createdAt = getTimestamp(post.created_at);
-    current.count += 1;
-    if (!current.latestAt || createdAt >= current.latestAt) {
-      current.latestAt = createdAt;
-      current.moodColor = safeColor(post.mood_color, '');
-    }
-    map.set(dateKey, current);
-  });
-  return map;
-}
-
-export function renderReadingActivityCalendar(posts, scope) {
-  const calendar = getBeijingCalendarContext();
+export function renderReadingActivityCalendar(days, monthDate) {
+  const calendar = getBeijingCalendarContext(monthDate);
+  const { todayKey, monthPrefix: currentMonth } = getBeijingCalendarContext();
   if (!calendar) return '';
   const {
     year,
     month,
-    todayKey,
     monthPrefix,
     daysInMonth,
     startDayOfWeek,
     prevMonthDays
   } = calendar;
-  const activity = buildDailyActivity(posts);
+  const activity = new Map(days.map(item => [item.day, item]));
   const monthTotal = Array.from(activity.entries())
     .filter(([dateKey]) => dateKey.startsWith(monthPrefix))
     .reduce((sum, [, item]) => sum + item.count, 0);
@@ -52,7 +35,7 @@ export function renderReadingActivityCalendar(posts, scope) {
     } else if (dateKey > todayKey) {
       cls += ' future';
     }
-    const moodColor = safeColor(dayActivity?.moodColor, '#c17d4b');
+    const moodColor = safeColor(dayActivity?.mood_color, '#c17d4b');
     const style = dayActivity ? `style="--mood-dot:${moodColor}"` : '';
     const title = dayActivity ? `title="${dateKey} · ${dayActivity.count} 条动态"` : '';
     cells += `<div class="${cls}" ${style} ${title}><span>${d}</span></div>`;
@@ -69,14 +52,14 @@ export function renderReadingActivityCalendar(posts, scope) {
       <div class="card-body">
         <div class="member-panel-head">
           <div>
-            <h3>本月书友圈</h3>
-            <span>${scope === 'mine' ? '我的编写情况' : '广场编写情况'}</span>
+            <h3>我的书友圈日历</h3>
+            <input class="circle-month" aria-label="查看月份" type="month" value="${monthPrefix}" max="${currentMonth}">
           </div>
         </div>
         <div class="reading-circle-calendar-stats">
           <div>
-            <span>今日</span>
-            <strong>${h(todayCount)} 条</strong>
+            <span>${currentMonth === monthPrefix ? '今日' : '活跃天数'}</span>
+            <strong>${currentMonth === monthPrefix ? h(todayCount) + ' 条' : activity.size + ' 天'}</strong>
           </div>
           <div>
             <span>${month}月</span>

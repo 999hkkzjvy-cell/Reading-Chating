@@ -2,6 +2,10 @@
 
 本文档记录当前项目推荐的 Supabase SQL 执行顺序，避免重复执行早期迁移导致 policy 或对象重名。
 
+## 书友圈分页（v56）
+
+旧库升级至 v55 后，或新库执行 00-full-init.sql 后，执行一次 `migrate-v56-reading-circle-pages.sql`，再发布前端。旧版接口继续保留。
+
 ## 新项目初始化
 
 新建 Supabase 项目时，推荐直接执行最终初始化套件：
@@ -63,6 +67,7 @@
 51. `migrate-v53-security-and-book-content.sql`
 52. `migrate-v54-normalize-protected-chat-content.sql`
 53. `migrate-v55-founder-protected-book-access.sql`
+54. `migrate-v56-reading-circle-pages.sql`
 
 `supabase-schema.sql` 已包含早期基础结构，例如用户资料、站点配置、书库、活动、新书速递、豆瓣缓存、`covers`/`files` Storage policy 等。旧每日签到表已在 v44 下线，新项目初始化后不要再重复执行 `migrate-v2.sql` 到 `migrate-v8-profile-privacy.sql`，除非你明确知道当前库缺少对应对象。
 
@@ -141,6 +146,7 @@ migrate-v52-reading-post-tags.sql
 migrate-v53-security-and-book-content.sql
 migrate-v54-normalize-protected-chat-content.sql
 migrate-v55-founder-protected-book-access.sql
+migrate-v56-reading-circle-pages.sql
 ```
 
 `migrate-v53-security-and-book-content.sql` 将完整的受保护书籍资料移入非公开的

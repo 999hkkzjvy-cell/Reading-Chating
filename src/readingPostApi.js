@@ -1,13 +1,8 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.js';
 import { sb } from './supabaseClient.js';
 
-export async function loadReadingPosts(scope = 'public') {
-  const { data, error } = await sb.rpc('list_reading_posts', { p_scope: scope });
-  if (error) {
-    console.warn('Reading posts unavailable:', error.message);
-    return { posts: [], error };
-  }
-  return { posts: data || [], error: null };
+export function loadReadingPage(options) {
+  return sb.rpc('reading_circle_page', options);
 }
 
 export async function fetchDoubanBook(url) {
@@ -90,13 +85,6 @@ export function getContributionLeaderboard(type) {
 
 export function listMyReadingTags() {
   return sb.rpc('list_my_reading_tags');
-}
-
-export function searchReadingPosts(query, searchType = 'all') {
-  return sb.rpc('search_reading_posts', {
-    p_query: query,
-    p_search_type: searchType
-  });
 }
 
 export function searchMembersByDisplayName(query) {

@@ -17,22 +17,22 @@ import {
   listPublicMemberLibrary,
   listUserPublicPosts,
   listMyReadingTags,
-  loadReadingPosts,
+  loadReadingPage,
   searchMembersByDisplayName,
-  searchReadingPosts,
   toggleFollow,
   togglePostLike,
   updateReadingPost,
   updateReadingPostVisibility
-} from './readingPostApi.js';
-import { clearCachedPost, getCachedPost, renderPostCard, renderPosts } from './readingPostCards.js';
-import { renderReadingActivityCalendar } from './readingPostCalendar.js';
+} from './readingPostApi.js?v=56';
+import { readingOptions, readingPath, renderPager } from './readingPager.js';
+import { clearCachedPost, getCachedPost, renderPosts } from './readingPostCards.js';
+import { renderReadingActivityCalendar } from './readingPostCalendar.js?v=56';
 import { formatBookTitle, postTypeOptions, visibilityOptions } from './readingPostUtils.js';
 import { route, router } from './router.js?v=page-load-20261021-1';
 import { sb } from './supabaseClient.js';
 import { store } from './store.js';
 import { showModal, toast } from './ui.js';
-import { esc, formatDateTime, h, isDoubanBookUrl, normalizeDoubanBookUrl, proxyImg, safeUrl } from './utils.js';
+import { getBeijingCalendarContext, esc, formatDateTime, h, isDoubanBookUrl, normalizeDoubanBookUrl, proxyImg, safeUrl } from './utils.js';
 
 function renderPostComposer() {
   const user = store.get('user');
@@ -197,17 +197,44 @@ async function refreshReadingCirclePreservingPosition(anchorPostId = null) {
 }
 
 async function renderReadingCircle(scope = 'public') {
-  const { posts, error } = await loadReadingPosts(scope);
+  const path = router.currentPath();
+  const options = readingOptions(scope, router.currentQuery(), getBeijingCalendarContext().monthPrefix);
+  const { data, error } = await loadReadingPage(options);
   const user = store.get('user');
-
-  // 来自通知的定位跳转
-  const queryPostId = router.currentQuery().post;
-  if (queryPostId) {
-    setTimeout(() => {
-      const el = document.getElementById('post-' + queryPostId);
-      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.boxShadow = '0 0 0 3px var(--color-accent)'; setTimeout(() => { el.style.boxShadow = ''; }, 2000); }
-    }, 200);
+  if (error || !data) {
+    console.warn('Reading circle unavailable', error?.message);
+    return '<div class="container section empty-state" role="alert">动态加载失败，请稍后重试。<button class="btn btn-outline" data-action="page-reload">重新加载</button></div>';
   }
+  const { posts, total, page, activity } = data;
+  const feed = `
+    <section class="reading-circle-feed" data-page="${page}">
+      ${scope === 'mine' ? `<label class="circle-sort">发布顺序
+        <select data-circle-sort>
+          <option value="">最新发布 ↓</option>
+          <option value="oldest" ${options.p_oldest ? 'selected' : ''}>最早发布 ↑</option>
+        </select></label>` : ''}
+      ${options.p_query ? `<div class="reading-search-results-head">
+        <span>${READING_SEARCH_TYPES[options.p_type]}搜索「${h(options.p_query)}」 · 共 ${total} 条</span>
+        <button class="btn btn-ghost btn-sm" data-action="clear-search">清除搜索</button>
+      </div>` : ''}
+      ${options.p_query && !total ? '<div class="empty-state">没有找到相关动态</div>' : renderPosts(posts, scope)}
+      ${renderPager(total, page)}
+    </section>`;
+
+  requestAnimationFrame(() => {
+    if (router.currentPath() !== path) return;
+    const target = options.p_post && document.getElementById('post-' + options.p_post);
+    if (history.state?.circleY != null) window.scrollTo({ top: history.state.circleY, behavior: 'instant' });
+    else if (target) {
+      target.scrollIntoView({ block: 'center' });
+      target.style.boxShadow = '0 0 0 3px var(--color-accent)';
+      setTimeout(() => { target.style.boxShadow = ''; }, 2000);
+    } else if (router.currentQuery().focus === "calendar") {
+      document.querySelector(".reading-circle-side")?.scrollIntoView({ behavior: 'instant' });
+    } else if (router.currentQuery().page) {
+      document.querySelector('.reading-circle-feed')?.scrollIntoView({ behavior: 'instant' });
+    }
+  });
 
   return `
     <div class="container section reading-circle-page" data-pwa-page="reading-circle">
@@ -231,33 +258,21 @@ async function renderReadingCircle(scope = 'public') {
         </div>
         <form class="reading-search-form" data-action="search-reading-posts" novalidate>
           <select name="search_type" aria-label="搜索范围">
-            ${Object.entries(READING_SEARCH_TYPES).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+            ${Object.entries(READING_SEARCH_TYPES).map(([value, label]) => `<option value="${value}" ${options.p_type === value ? 'selected' : ''}>${label}</option>`).join('')}
           </select>
-          <input type="search" name="q" placeholder="搜索书名、标签或发表用户..." value="">
+          <input type="search" name="q" placeholder="搜索书名、标签或发表用户..." value="${esc(options.p_query)}">
           <button type="submit" class="btn btn-sm btn-outline"><i data-lucide="search"></i></button>
         </form>
       </div>
 
-      <div class="reading-search-results" id="reading-search-results" style="display:none;">
-        <div class="reading-search-results-head">
-          <span id="search-results-title"></span>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="clear-search">✕ 清除搜索</button>
-        </div>
-        <div class="search-results-inner" id="search-results-list"></div>
-      </div>
-
-      ${!user ? '<div class="card reading-login-tip"><div class="card-body"><p>登录后可以发布阅读动态，并通过公开动态获得贡献值。</p><a href="#/login" class="btn btn-outline btn-sm">登录</a></div></div>' : ''}
-      ${error ? '<div class="card reading-login-tip"><div class="card-body"><p>书友圈数据库尚未部署，请先执行 v13 SQL。</p></div></div>' : ''}
       ${scope === 'mine' ? `
         <div class="reading-circle-layout">
           <aside class="reading-circle-side">
-            ${renderReadingActivityCalendar(posts, scope)}
+            ${renderReadingActivityCalendar(activity, options.p_month)}
           </aside>
-          <section class="reading-circle-feed">
-            ${renderPosts(posts, scope)}
-          </section>
+          ${feed}
         </div>
-      ` : renderPosts(posts, scope)}
+      ` : feed}
     </div>
   `;
 }
@@ -1094,58 +1109,8 @@ async function renderLeaderboard() {
 
 // ---- 搜索 ----
 
-async function performSearch(form) {
-  const query = form.querySelector('input[name="q"]')?.value?.trim();
-  const searchType = form.querySelector('select[name="search_type"]')?.value || 'all';
-  if (!query) return;
-
-  const resultsContainer = document.getElementById('reading-search-results');
-  const resultsList = document.getElementById('search-results-list');
-  const resultsTitle = document.getElementById('search-results-title');
-  if (!resultsContainer || !resultsList) return;
-
-  // 隐藏正常动态列表，显示搜索结果
-  const normalFeed = document.querySelector('.reading-post-list');
-  const normalLayout = document.querySelector('.reading-circle-layout');
-  if (normalFeed) normalFeed.style.display = 'none';
-  if (normalLayout) normalLayout.style.display = 'none';
-
-  resultsList.innerHTML = '<div class="comments-loading"><i data-lucide="loader"></i></div>';
-  if (typeof lucide !== 'undefined') lucide.createIcons();
-  resultsContainer.style.display = '';
-  resultsTitle.textContent = `${READING_SEARCH_TYPES[searchType] || READING_SEARCH_TYPES.all}搜索"${query}"的结果`;
-
-  try {
-    const { data, error } = await searchReadingPosts(query, searchType);
-    if (error) {
-      resultsList.innerHTML = `<div class="comments-error">搜索失败：${error.message}</div>`;
-      return;
-    }
-    if (!data || !data.length) {
-      resultsList.innerHTML = '<div class="empty-state"><i data-lucide="search"></i><p>没有找到相关书友圈</p></div>';
-      return;
-    }
-    resultsList.innerHTML = data.map(post => renderPostCard(post, 'public')).join('');
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  } catch (err) {
-    resultsList.innerHTML = `<div class="comments-error">搜索失败：${err.message || '未知错误'}<br><small>请确认已执行 v52 SQL 迁移</small></div>`;
-  }
-}
-
-function clearSearchResults() {
-  const container = document.getElementById('reading-search-results');
-  if (container) container.style.display = 'none';
-  const form = document.querySelector('.reading-search-form');
-  if (form) {
-    form.querySelector('input[name="q"]').value = '';
-    const searchType = form.querySelector('select[name="search_type"]');
-    if (searchType) searchType.value = 'all';
-  }
-  // 恢复正常动态列表
-  const normalFeed = document.querySelector('.reading-post-list');
-  const normalLayout = document.querySelector('.reading-circle-layout');
-  if (normalFeed) normalFeed.style.display = '';
-  if (normalLayout) normalLayout.style.display = '';
+function navigateCircle(changes) {
+  router.navigate(readingPath(router.currentPath(), changes));
 }
 
 // ---- 关注 ----
@@ -1298,6 +1263,11 @@ export function registerReadingPostRoutes() {
 
 export function bindReadingPostEvents() {
   document.addEventListener('click', async e => {
+    const pageButton = e.target.closest('[data-circle-page]');
+    if (pageButton) return navigateCircle({ page: pageButton.dataset.circlePage });
+    if (e.target.closest('.reading-circle-page a[href^="#/"]')) {
+      history.replaceState({ ...history.state, circleY: window.scrollY }, '');
+    }
     const composer = e.target.closest('[data-action="open-reading-post-composer"]');
     if (composer) {
       await showReadingPostComposer({
@@ -1418,7 +1388,7 @@ export function bindReadingPostEvents() {
 
     const clearSearchBtn = e.target.closest('[data-action="clear-search"]');
     if (clearSearchBtn) {
-      clearSearchResults();
+      navigateCircle({ page: 1, q: '', type: '' });
       return;
     }
 
@@ -1431,6 +1401,11 @@ export function bindReadingPostEvents() {
   });
 
   document.addEventListener('change', async e => {
+    if (e.target.matches('[data-circle-select]')) return navigateCircle({ page: e.target.value });
+    if (e.target.matches('[data-circle-sort]')) return navigateCircle({ page: 1, sort: e.target.value });
+    if (e.target.matches('.circle-month') && e.target.validity.valid && e.target.value) {
+      return navigateCircle({ month: e.target.value, focus: "calendar", page: document.querySelector('.reading-circle-feed').dataset.page });
+    }
     const doubanInput = e.target.closest('form input[name="douban_url"]');
     if (doubanInput && doubanInput.value) {
       await fetchDoubanBookMeta(doubanInput.closest('form'));
@@ -1476,7 +1451,12 @@ export function bindReadingPostEvents() {
     }
     if (e.target.classList.contains('reading-search-form')) {
       e.preventDefault();
-      await performSearch(e.target);
+      const form = new FormData(e.target);
+      navigateCircle({ page: 1, q: form.get('q').trim(), type: form.get('search_type') });
+    }
+    if (e.target.matches('.circle-jump')) {
+      e.preventDefault();
+      navigateCircle({ page: new FormData(e.target).get('page') });
     }
     if (e.target.classList.contains('friend-search-form')) {
       e.preventDefault();

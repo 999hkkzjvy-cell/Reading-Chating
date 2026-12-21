@@ -84,7 +84,7 @@ async function loadRouteModules(path) {
     });
   }
   if (/^\/(?:reading-circle|user)(?:\/|$)/.test(cleanPath) || cleanPath === '/member/friends') {
-    await loadRouteModule('reading-posts', () => import('./readingPosts.js?v=page-load-20261021-1'), module => {
+    await loadRouteModule('reading-posts', () => import('./readingPosts.js?v=circle-v56'), module => {
       module.registerReadingPostRoutes();
       module.bindReadingPostEvents();
     });
